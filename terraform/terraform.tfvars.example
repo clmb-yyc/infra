@@ -1,0 +1,56 @@
+# Copy to terraform.tfvars locally. Never commit the populated file.
+aws_region     = "ca-west-1"
+aws_account_id = "REPLACE_WITH_12_DIGITS"
+
+vpc_cidr = "10.0.0.0/16"
+# Illustrative CIDRs / tags, NOT verified existing AWS values.
+# For import, use the exact subnet CIDRs, AZs and names shown in the console.
+public_subnets = {
+  a = { cidr = "10.0.1.0/24", az = "ca-west-1a", name = "clmb-public-a" }
+  b = { cidr = "10.0.2.0/24", az = "ca-west-1b", name = "clmb-public-b" }
+}
+
+# Documentation-only IP. Replace with your actual current public IPv4 /32.
+tester_ipv4_cidr = "192.0.2.10/32"
+
+# Replace these examples with existing secret names if importing.
+secret_names = {
+  atelier = "clmb/dev/atelier/database"
+  auth    = "clmb/dev/auth/database"
+  jwt     = "clmb/dev/jwt"
+}
+
+# Examples of the legacy format ONLY. Copy the exact subjects from the roles
+# that currently work. If they include @owner-ID and @repo-ID, preserve those.
+github_oidc_subjects = {
+  atelier = "repo:clmb-yyc/atelier:ref:refs/heads/main"
+  auth    = "repo:clmb-yyc/auth:ref:refs/heads/main"
+}
+
+# Replace both examples with the actual paths used by your healthy target groups.
+health_paths = {
+  atelier = "/REPLACE_WITH_ATELIER_HEALTH_PATH"
+  auth    = "/REPLACE_WITH_AUTH_HEALTH_PATH"
+}
+
+# Safe default for a NEW environment. For importing an EXISTING running stack,
+# set true before importing benchmark resources; match actual desired count.
+benchmark_enabled         = false
+desired_tasks_per_service = 1
+task_cpu                  = 512
+task_memory               = 1024
+log_retention_days        = 7
+
+# Populate once the images exist. Use the actual tagged ECR image index tags.
+# Both databases were corrected to neondb if that matches your actual setup.
+# applications = {
+#   atelier = { image_tag = "COMMIT-RUN-ATTEMPT", db_host = "ep-example.aws.neon.tech", db_name = "neondb" }
+#   auth    = { image_tag = "COMMIT-RUN-ATTEMPT", db_host = "ep-example.aws.neon.tech", db_name = "neondb" }
+# }
+
+# For adoption, copy the EXACT existing group descriptions (immutable).
+# security_group_descriptions = {
+#   alb     = "Existing ALB SG description"
+#   atelier = "Existing Atelier SG description"
+#   auth    = "Existing Auth SG description"
+# }

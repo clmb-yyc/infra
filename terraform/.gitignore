@@ -1,0 +1,14 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.plan
+crash.log
+crash.*.log
+*.tfbackend
+# Keep .terraform.lock.hcl versioned after terraform init.
+!terraform.tfvars.example
+# Populated import blocks contain environment identifiers.
+imports.tf

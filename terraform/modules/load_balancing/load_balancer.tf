@@ -1,0 +1,72 @@
+# Target groups are persistent and do not themselves incur hourly charges.
+resource "aws_lb_target_group" "app" {
+  for_each = var.services
+
+  name        = "clmb-${each.key}-tg"
+  vpc_id      = var.vpc_id
+  target_type = "ip"
+  protocol    = "HTTP"
+  port        = each.value.port
+
+  health_check {
+    enabled             = true
+    protocol            = "HTTP"
+    port                = "traffic-port"
+    path                = var.health_paths[each.key]
+    matcher             = "200"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 5
+    unhealthy_threshold = 2
+  }
+}
+
+# Created only for benchmark sessions. No ACM, DNS or NAT in this design.
+resource "aws_lb" "benchmark" {
+  count = var.benchmark_enabled ? 1 : 0
+
+  name                       = "clmb-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  ip_address_type            = "ipv4"
+  subnets                    = var.public_subnet_ids
+  security_groups            = [var.alb_security_group_id]
+  enable_deletion_protection = false
+}
+
+resource "aws_lb_listener" "http" {
+  count = var.benchmark_enabled ? 1 : 0
+
+  load_balancer_arn = aws_lb.benchmark[0].arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type = "fixed-response"
+    fixed_response {
+      content_type = "text/plain"
+      status_code  = "404"
+      message_body = "Not Found"
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "app" {
+  for_each = var.benchmark_enabled ? var.services : {}
+
+  listener_arn = aws_lb_listener.http[0].arn
+  priority     = each.value.priority
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app[each.key].arn
+  }
+
+  condition {
+    path_pattern {
+      values = [each.value.path]
+    }
+  }
+
+  tags = { Name = "clmb-${each.key}-rule" }
+}
