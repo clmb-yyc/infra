@@ -11,6 +11,38 @@ Terraform configuration for deploying the clmb Auth and Atelier backend services
 - **Security:** AWS IAM, Secrets Manager and GitHub OIDC for temporary CI credentials.
 - **Observability:** Amazon CloudWatch for application logs and infrastructure metrics.
 
+Terraform provisions the load balancer and ECS services when `benchmark_enabled = true`.
+
+```mermaid
+flowchart TD
+    Client[Client applications]
+
+    subgraph AWS
+        ALB[Application Load Balancer]
+        subgraph ECS["Amazon ECS on Fargate"]
+            Auth[Auth service]
+            Atelier[Atelier service]
+        end
+        ECR[Amazon ECR]
+        Secrets[AWS Secrets Manager]
+        Logs[Amazon CloudWatch]
+    end
+
+    subgraph Neon
+        AuthDB[(Auth PostgreSQL)]
+        AtelierDB[(Atelier PostgreSQL)]
+    end
+
+    Client -->|HTTP| ALB
+    ALB -->|"/api/auth/*"| Auth
+    ALB -->|"/api/*"| Atelier
+    Auth --> AuthDB
+    Atelier --> AtelierDB
+    ECR -.-> ECS
+    Secrets -.-> ECS
+    ECS -.-> Logs
+```
+
 ## Structure
 
 | Module | Responsibility |
@@ -53,6 +85,16 @@ If adopting existing AWS resources, use `imports.tf.example` to prepare import b
 - Set `benchmark_enabled = true` to provision the application services and load balancer, then plan and apply the changes.
 
 GitHub Actions currently handles image publishing (CI). Application deployments are managed through Terraform by updating image tags; automated CD is not configured.
+
+```mermaid
+flowchart LR
+    Source[Service repository] --> CI[GitHub Actions]
+    CI --> Build[Docker build]
+    Build --> ECR[Amazon ECR]
+    ECR -.->|Select published image tags| Config["terraform.tfvars"]
+    Config --> Terraform[Terraform plan and apply]
+    Terraform --> ECS[Amazon ECS deployment]
+```
 
 ## Infrastructure lifecycle
 
