@@ -13,15 +13,15 @@ resource "aws_lb_target_group" "app" {
     protocol            = "HTTP"
     port                = "traffic-port"
     path                = var.health_paths[each.key]
-    matcher             = "200"
-    interval            = 30
-    timeout             = 5
-    healthy_threshold   = 5
-    unhealthy_threshold = 2
+    matcher             = var.target_group_health[each.key].matcher
+    interval            = var.target_group_health[each.key].interval
+    timeout             = var.target_group_health[each.key].timeout
+    healthy_threshold   = var.target_group_health[each.key].healthy_threshold
+    unhealthy_threshold = var.target_group_health[each.key].unhealthy_threshold
   }
 }
 
-# Created only for benchmark sessions. No ACM, DNS or NAT in this design.
+# Shared HTTP ALB for the development environment.
 resource "aws_lb" "benchmark" {
   count = var.benchmark_enabled ? 1 : 0
 

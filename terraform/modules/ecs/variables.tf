@@ -1,9 +1,9 @@
 variable "services" {
   type = map(object({
-    port = number
-    prefix = string
+    port     = number
+    prefix   = string
     priority = number
-    path = string
+    path     = string
   }))
 }
 
@@ -13,18 +13,27 @@ variable "benchmark_enabled" {
 
 variable "applications" {
   type = map(object({
-    image_tag = string
-    db_host = string
-    db_name = string
+    image_tag               = string
+    db_host                 = string
+    db_name                 = string
+    metrics_logging_enabled = optional(bool)
   }))
 }
 
-variable "task_cpu" {
-  type = number
+variable "task_sizes" {
+  type = map(object({ cpu = number, memory = number }))
 }
 
-variable "task_memory" {
-  type = number
+variable "service_names" {
+  type = map(string)
+}
+
+variable "health_check_grace_seconds" {
+  type = map(number)
+}
+
+variable "auth_access_token_ttl" {
+  type = string
 }
 
 variable "desired_tasks_per_service" {

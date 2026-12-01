@@ -21,12 +21,12 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.clmb.id
   cidr_block              = each.value.cidr
   availability_zone       = each.value.az
-  map_public_ip_on_launch = false # ECS explicitly assigns its task public IPs.
+  map_public_ip_on_launch = each.value.map_public_ip_on_launch
   tags                    = { Name = each.value.name }
 }
 
-# Both public subnets share one route table. AWS supplies the local route.
-# The main route table created by AWS is intentionally not separately managed.
+# Model the public route table with the internet gateway route. AWS supplies
+# the local route. On adoption this can be the main table if it carries that route.
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.clmb.id
   tags   = { Name = "clmb-public-rt" }
@@ -38,9 +38,11 @@ resource "aws_route_table" "public" {
 }
 
 resource "aws_route_table_association" "public" {
-  for_each = aws_subnet.public
+  for_each = {
+    for key, subnet in var.public_subnets : key => subnet if subnet.explicit_route_association
+  }
 
-  subnet_id      = each.value.id
+  subnet_id      = aws_subnet.public[each.key].id
   route_table_id = aws_route_table.public.id
 }
 

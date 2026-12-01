@@ -1,9 +1,9 @@
 variable "services" {
   type = map(object({
-    port = number
-    prefix = string
+    port     = number
+    prefix   = string
     priority = number
-    path = string
+    path     = string
   }))
 }
 
@@ -14,8 +14,18 @@ variable "benchmark_enabled" {
 variable "health_paths" {
   type = object({
     atelier = string
-    auth = string
+    auth    = string
   })
+}
+
+variable "target_group_health" {
+  type = map(object({
+    matcher             = string
+    interval            = number
+    timeout             = number
+    healthy_threshold   = number
+    unhealthy_threshold = number
+  }))
 }
 
 variable "vpc_id" {

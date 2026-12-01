@@ -5,6 +5,8 @@ aws_account_id = "REPLACE_WITH_12_DIGITS"
 vpc_cidr = "10.0.0.0/16"
 # Illustrative CIDRs / tags, NOT verified existing AWS values.
 # For import, use the exact subnet CIDRs, AZs and names shown in the console.
+# Set map_public_ip_on_launch = true if enabled on a subnet and
+# explicit_route_association = false if it inherits the main route table.
 public_subnets = {
   a = { cidr = "10.0.1.0/24", az = "ca-west-1a", name = "clmb-public-a" }
   b = { cidr = "10.0.2.0/24", az = "ca-west-1b", name = "clmb-public-b" }
@@ -27,26 +29,49 @@ github_oidc_subjects = {
   auth    = "repo:clmb-yyc/auth:ref:refs/heads/main"
 }
 
-# Replace both examples with the actual paths used by your healthy target groups.
+# /health exists in both application repositories. Confirm it on both target groups.
 health_paths = {
-  atelier = "/REPLACE_WITH_ATELIER_HEALTH_PATH"
-  auth    = "/REPLACE_WITH_AUTH_HEALTH_PATH"
+  atelier = "/health"
+  auth    = "/health"
 }
 
-# Safe default for a NEW environment. For importing an EXISTING running stack,
-# set true before importing benchmark resources; match actual desired count.
+# Match the target groups if their settings differ from the Terraform defaults
+# (30s interval, 5s timeout, 5 healthy and 2 unhealthy checks, HTTP 200).
+# target_group_health = {
+#   atelier = {}
+#   auth    = {}
+# }
+
+# Set true before importing the running stack and leave true to keep it running.
+# False is for a new foundation-only environment.
 benchmark_enabled         = false
 desired_tasks_per_service = 1
-task_cpu                  = 512
-task_memory               = 1024
 log_retention_days        = 7
 
-# Populate once the images exist. Use the actual tagged ECR image index tags.
-# Both databases were corrected to neondb if that matches your actual setup.
+task_sizes = {
+  atelier = { cpu = 512, memory = 1024 }
+  auth    = { cpu = 1024, memory = 2048 }
+}
+
+# Check the recreated Atelier service and verify Auth's grace period in ECS.
+# 120s is the old Terraform proposal for Auth.
+health_check_grace_seconds = { atelier = 300, auth = 120 }
+# ecs_service_names = { atelier = "clmb-atelier-service", auth = "clmb-auth-service" }
+
+# Populate from each ECS service's active task definition for import. Use the
+# deployed image tag and copy each endpoint hostname and database name.
 # applications = {
 #   atelier = { image_tag = "COMMIT-RUN-ATTEMPT", db_host = "ep-example.aws.neon.tech", db_name = "neondb" }
 #   auth    = { image_tag = "COMMIT-RUN-ATTEMPT", db_host = "ep-example.aws.neon.tech", db_name = "neondb" }
 # }
+
+# Add metrics_logging_enabled = true to an application's entry only to enable
+# logging or match an active revision during import. Omit to use the app's
+# false default. Explicit false can match a revision that already sets it.
+
+# Omit to use the Auth application's 15m default. If the active revision still
+# specifies an override, match it during import and review removal separately.
+# auth_access_token_ttl = "2h"
 
 # For adoption, copy the EXACT existing group descriptions (immutable).
 # security_group_descriptions = {

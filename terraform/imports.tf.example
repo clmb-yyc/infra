@@ -1,9 +1,9 @@
 # For adopting the manually created AWS environment ONLY.
-# Copy to imports.tf (locally), replace every placeholder, and adjust actual names.
-# Do not apply until the plan shows imports only, or explicitly reviewed changes.
-# Remove individual blocks for resources that do not exist. If the subnets use
-# implicit main-route-table associations, do not import those associations.
-# See README.md for details and required variable settings.
+# Copy to imports.tf locally. Confirm account, state, IDs, names, and attributes.
+# Keep benchmark_enabled = true for the running services. Preview imports with
+# terraform plan and check for zero resource additions, updates or deletions.
+# When subnets inherit the main route table, remove their association blocks
+# and set explicit_route_association = false in the subnet inputs.
 
 import {
   to = module.networking.aws_vpc.clmb
@@ -165,8 +165,9 @@ import {
   id = "REPLACE_SHARED_JWT_SECRET_ARN"
 }
 
-# BENCHMARK RESOURCES: only include if they exist and benchmark_enabled = true.
-# Remove this section if you already deleted the ALB and ECS services.
+# RUNNING SERVICES AND SHARED ALB
+# Use the service's current task-definition ARN including its revision.
+# Verify the recreated Atelier service name and use only the active service.
 
 import {
   to = module.load_balancing.aws_lb.benchmark[0]

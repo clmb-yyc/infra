@@ -1,17 +1,17 @@
 # clmb AWS infrastructure
 
-Terraform configuration for deploying the clmb Auth and Atelier backend services on AWS. Infrastructure is organized into reusable modules and managed from a single Terraform root.
+Terraform configuration for Auth and Atelier in Calgary (`ca-west-1`). The running environment was provisioned and tuned through the AWS console.
 
 ## Architecture
 
-- **Networking:** Amazon VPC spanning two Availability Zones, with cost-conscious networking and security groups controlling access.
-- **Compute:** Amazon ECS on AWS Fargate, with independently deployable services behind a shared Application Load Balancer.
+- **Networking:** `clmb-yyc-vpc` has two public subnets in separate Availability Zones and an internet gateway. There is no NAT gateway. Each task receives a public IP, and security groups restrict application ingress to the load balancer.
+- **Compute:** `clmb-dev` runs one Fargate task per service. Auth uses 1 vCPU and 2 GiB on port 8081. Atelier uses 0.5 vCPU and 1 GiB on port 8080. The shared internet-facing `clmb-alb` routes `/api/auth/*` to Auth ahead of the broader `/api/*` rule for Atelier.
 - **Container registry:** Amazon ECR stores versioned container images published by GitHub Actions.
 - **Database:** Independent Neon PostgreSQL databases, provisioned outside Terraform.
-- **Security:** AWS IAM, Secrets Manager and GitHub OIDC for temporary CI credentials.
-- **Observability:** Amazon CloudWatch for application logs and infrastructure metrics.
+- **Security:** Secrets Manager supplies each service's database credentials and the shared JWT signing secret. Atelier validates access tokens locally. GitHub Actions uses repository-scoped OIDC roles to publish images.
+- **Observability:** ECS ships stdout to CloudWatch. Both apps can log structured metrics every five seconds. Metrics logging defaults to off, and the Actuator HTTP server is disabled in both apps.
 
-Terraform provisions the load balancer and ECS services when `benchmark_enabled = true`.
+Keep `benchmark_enabled = true` in the running environment's Terraform inputs. The name predates the long-running dev deployment.
 
 ```mermaid
 flowchart TD
@@ -55,45 +55,28 @@ flowchart TD
 | `load_balancing` | ALB, target groups and listener rules |
 | `ecs` | ECS cluster, task definitions and services |
 
-## Usage
+## Validate locally
 
-Requires Terraform 1.10+ and authenticated AWS credentials with appropriate permissions. Run commands from this directory.
+Requires Terraform 1.10+. Run commands from this directory.
 
-1. Copy `terraform.tfvars.example` to `terraform.tfvars` and provide the environment-specific values. Leave `benchmark_enabled = false` for the initial foundation deployment.
-2. Initialize Terraform and review the configuration:
+```sh
+terraform init -backend=false
+terraform fmt -check
+terraform validate
+```
 
-   ```sh
-   terraform init
-   terraform fmt -check -recursive
-   terraform validate
-   terraform plan -out=deployment.tfplan
-   ```
-
-3. Review the plan before applying it:
-
-   ```sh
-   terraform apply deployment.tfplan
-   ```
-
-If adopting existing AWS resources, use `imports.tf.example` to prepare import blocks and reconcile the configuration with the existing resources before applying. Do not apply an empty state against an existing deployment.
+Use the [import template](imports.tf.example) to map existing AWS resources to Terraform addresses. Review an import-only plan before adopting the running environment.
 
 ## Application deployment
 
-- Populate the application secrets directly in Secrets Manager and initialize the Neon database schemas.
-- Configure GitHub Actions using the `github_actions_variables` Terraform output and publish the container images to ECR.
-- Set the image tags, database configuration and health check paths in `terraform.tfvars`.
-- Set `benchmark_enabled = true` to provision the application services and load balancer, then plan and apply the changes.
-
-GitHub Actions currently handles image publishing (CI). Application deployments are managed through Terraform by updating image tags; automated CD is not configured.
+GitHub Actions publishes Linux AMD64 images with tags of the form `<commit SHA>-<run ID>-<run attempt>`. ECS deployments are currently manual. After a manual deployment, keep the local image and task inputs in sync before the next Terraform plan. The `github_actions_variables` output lists the three variables each workflow reads. Secret values and Neon database schemas are managed outside Terraform.
 
 ```mermaid
 flowchart LR
     Source[Service repository] --> CI[GitHub Actions]
     CI --> Build[Docker build]
     Build --> ECR[Amazon ECR]
-    ECR -.->|Select published image tags| Config["terraform.tfvars"]
-    Config --> Terraform[Terraform plan and apply]
-    Terraform --> ECS[Amazon ECS deployment]
+    ECR -.->|Select published image tags| ECS[Manual Amazon ECS deployment]
 ```
 
 ## Infrastructure lifecycle

@@ -21,9 +21,11 @@ variable "vpc_cidr" {
 variable "public_subnets" {
   description = "Exactly two public subnets in different AZs. Use actual CIDRs when importing."
   type = map(object({
-    cidr = string
-    az   = string
-    name = string
+    cidr                       = string
+    az                         = string
+    name                       = string
+    map_public_ip_on_launch    = optional(bool, false)
+    explicit_route_association = optional(bool, true)
   }))
   validation {
     condition     = length(var.public_subnets) == 2 && length(distinct([for s in values(var.public_subnets) : s.az])) == 2
@@ -69,9 +71,29 @@ variable "health_paths" {
     atelier = string
     auth    = string
   })
+  default = {
+    atelier = "/health"
+    auth    = "/health"
+  }
   validation {
     condition     = alltrue([for p in values(var.health_paths) : startswith(p, "/") && length(p) > 1])
     error_message = "Set each actual health endpoint path, starting with /."
+  }
+}
+
+variable "target_group_health" {
+  description = "Per-service HTTP health check settings. Defaults reflect the previous Terraform settings, pending console verification."
+  type = map(object({
+    matcher             = optional(string, "200")
+    interval            = optional(number, 30)
+    timeout             = optional(number, 5)
+    healthy_threshold   = optional(number, 5)
+    unhealthy_threshold = optional(number, 2)
+  }))
+  default = { atelier = {}, auth = {} }
+  validation {
+    condition     = toset(keys(var.target_group_health)) == toset(["atelier", "auth"])
+    error_message = "Provide both atelier and auth entries. Use {} to retain the defaults for either service."
   }
 }
 
@@ -84,9 +106,10 @@ variable "benchmark_enabled" {
 variable "applications" {
   description = "Runtime settings for each application. Supply real values before enabling benchmarks. No passwords."
   type = map(object({
-    image_tag = string
-    db_host   = string
-    db_name   = string
+    image_tag               = string
+    db_host                 = string
+    db_name                 = string
+    metrics_logging_enabled = optional(bool)
   }))
   default = {}
   validation {
@@ -95,16 +118,41 @@ variable "applications" {
   }
 }
 
-variable "task_cpu" {
-  description = "Fargate CPU units per service; 512 = 0.5 vCPU."
-  type        = number
-  default     = 512
+variable "task_sizes" {
+  description = "Fargate sizing by service. CPU is in ECS units and memory is in MiB."
+  type = object({
+    atelier = object({ cpu = number, memory = number })
+    auth    = object({ cpu = number, memory = number })
+  })
+  default = {
+    atelier = { cpu = 512, memory = 1024 }
+    auth    = { cpu = 1024, memory = 2048 }
+  }
 }
 
-variable "task_memory" {
-  description = "Fargate task memory in MiB. Must be a valid combination with CPU."
-  type        = number
-  default     = 1024
+variable "ecs_service_names" {
+  description = "Actual ECS service names. Verify the recreated Atelier service before import."
+  type        = object({ atelier = string, auth = string })
+  default = {
+    atelier = "clmb-atelier-service"
+    auth    = "clmb-auth-service"
+  }
+}
+
+variable "health_check_grace_seconds" {
+  description = "ECS startup grace period per service. Auth retains the previous Terraform value until verified."
+  type        = object({ atelier = number, auth = number })
+  default     = { atelier = 300, auth = 120 }
+  validation {
+    condition     = alltrue([for seconds in values(var.health_check_grace_seconds) : seconds >= 0 && seconds <= 2147483647 && floor(seconds) == seconds])
+    error_message = "Use an integer from 0 to 2147483647 seconds for each service."
+  }
+}
+
+variable "auth_access_token_ttl" {
+  description = "Optional Auth override. Leave null for the application's normal 15m; only set 2h to match an active benchmark revision or for a deliberate benchmark."
+  type        = string
+  default     = null
 }
 
 variable "desired_tasks_per_service" {

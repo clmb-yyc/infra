@@ -20,4 +20,4 @@ Check out `infra`, `auth`, and `atelier` as sibling directories. From `infra`:
 
 ## AWS infrastructure
 
-Terraform lives in [`terraform/`](terraform/). See the [Terraform README](terraform/README.md) for the AWS architecture, setup, and deployment steps.
+Terraform lives in [`terraform/`](terraform/). See the [Terraform README](terraform/README.md) for the AWS architecture and configuration. GitHub Actions publishes images to ECR, and ECS deployments are currently manual.
