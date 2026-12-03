@@ -1,6 +1,12 @@
 resource "aws_ecs_cluster" "clmb" {
   name = "clmb-dev"
 
+  configuration {
+    execute_command_configuration {
+      logging = "DEFAULT"
+    }
+  }
+
   setting {
     name  = "containerInsights"
     value = "disabled"
@@ -14,7 +20,7 @@ resource "aws_ecs_cluster_capacity_providers" "clmb" {
 }
 
 resource "aws_ecs_task_definition" "app" {
-  for_each = var.benchmark_enabled ? var.services : {}
+  for_each = var.services
 
   family                   = "clmb-${each.key}"
   requires_compatibilities = ["FARGATE"]
@@ -22,7 +28,11 @@ resource "aws_ecs_task_definition" "app" {
   cpu                      = tostring(var.task_sizes[each.key].cpu)
   memory                   = tostring(var.task_sizes[each.key].memory)
   execution_role_arn       = var.execution_role_arns[each.key]
-  skip_destroy             = true # Keep immutable revisions available for rollback.
+  enable_fault_injection   = false
+
+  ephemeral_storage {
+    size_in_gib = 21
+  }
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -30,9 +40,14 @@ resource "aws_ecs_task_definition" "app" {
   }
 
   container_definitions = jsonencode([{
-    name      = each.key
-    image     = "${var.repository_urls[each.key]}:${try(var.applications[each.key].image_tag, "missing")}"
-    essential = true
+    name             = each.key
+    image            = "${var.repository_urls[each.key]}${startswith(var.applications[each.key].image_ref, "sha256:") ? "@" : ":"}${var.applications[each.key].image_ref}"
+    essential        = true
+    environmentFiles = []
+    mountPoints      = []
+    systemControls   = []
+    ulimits          = []
+    volumesFrom      = []
     portMappings = [{
       name          = "${each.key}-http"
       containerPort = each.value.port
@@ -43,15 +58,17 @@ resource "aws_ecs_task_definition" "app" {
     environment = concat(
       [{
         name  = "${each.value.prefix}_DB_URL"
-        value = "jdbc:postgresql://${try(var.applications[each.key].db_host, "missing")}:5432/${try(var.applications[each.key].db_name, "missing")}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory"
+        value = var.applications[each.key].db_url
       }],
       each.key == "auth" ? [{ name = "AUTH_PORT", value = tostring(each.value.port) }] : [],
       # Omit unset values to retain application defaults and match console revisions
       # that did not explicitly set these variables.
       [
-        for enabled in [try(var.applications[each.key].metrics_logging_enabled, null)] :
-        { name = "${each.value.prefix}_METRICS_LOGGING_ENABLED", value = tostring(enabled) }
-        if enabled != null
+        for name, value in {
+          ("${each.value.prefix}_METRICS_LOGGING_ENABLED") = tostring(var.applications[each.key].metrics_logging_enabled)
+          SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE         = tostring(var.applications[each.key].hikari_maximum_pool_size)
+          SERVER_TOMCAT_THREADS_MAX                        = tostring(var.applications[each.key].tomcat_max_threads)
+        } : { name = name, value = value } if value != null
       ],
       each.key == "auth" && var.auth_access_token_ttl != null ? [
         { name = "AUTH_ACCESS_TOKEN_TTL", value = var.auth_access_token_ttl }
@@ -63,31 +80,28 @@ resource "aws_ecs_task_definition" "app" {
       { name = "${each.value.prefix}_JWT_SECRET", valueFrom = "${var.secret_arns["jwt"]}:secret::" }
     ]
     logConfiguration = {
-      logDriver = "awslogs"
+      logDriver     = "awslogs"
+      secretOptions = []
       options = {
         awslogs-group         = var.log_group_names[each.key]
         awslogs-region        = var.aws_region
         awslogs-stream-prefix = "ecs"
-        awslogs-create-group  = "false"
       }
     }
   }])
 
   lifecycle {
-    precondition {
-      condition     = contains(keys(var.applications), each.key)
-      error_message = "Provide image_tag, db_host and db_name for both applications before enabling the benchmark."
-    }
+    # AWS task definition reads do not include this provider deletion option.
+    ignore_changes = [skip_destroy]
   }
-
 }
 
 resource "aws_ecs_service" "app" {
-  for_each = var.benchmark_enabled ? var.services : {}
+  for_each = var.services
 
   name                               = var.service_names[each.key]
   cluster                            = aws_ecs_cluster.clmb.arn
-  task_definition                    = aws_ecs_task_definition.app[each.key].arn
+  task_definition                    = "${aws_ecs_task_definition.app[each.key].family}:${aws_ecs_task_definition.app[each.key].revision}"
   launch_type                        = "FARGATE"
   platform_version                   = "LATEST"
   scheduling_strategy                = "REPLICA"
@@ -97,7 +111,13 @@ resource "aws_ecs_service" "app" {
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
   enable_execute_command             = false
+  enable_ecs_managed_tags            = true
   wait_for_steady_state              = true
+
+  lifecycle {
+    # AWS service reads do not include this provider wait option.
+    ignore_changes = [wait_for_steady_state]
+  }
 
   deployment_circuit_breaker {
     enable   = true
@@ -116,6 +136,6 @@ resource "aws_ecs_service" "app" {
     container_port   = each.value.port
   }
 
-  # Root module also waits for IAM policies and ALB listener rules.
+  # The runtime root also waits for ALB listener rules.
   depends_on = [aws_ecs_cluster_capacity_providers.clmb]
 }

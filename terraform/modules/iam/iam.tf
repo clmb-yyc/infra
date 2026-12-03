@@ -1,7 +1,8 @@
 resource "aws_iam_role" "execution" {
   for_each = var.services
 
-  name = "clmb-${each.key}-execution-role"
+  name        = "clmb-${each.key}-execution-role"
+  description = "Allows ECS to pull ${title(each.key)} container images from ECR, publish logs to CloudWatch, and retrieve ${title(each.key)} database credentials and the shared JWT secret from Secrets Manager."
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -60,6 +61,8 @@ resource "aws_iam_role" "ci" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+        }
+        StringLike = {
           "token.actions.githubusercontent.com:sub" = var.github_oidc_subjects[each.key]
         }
       }

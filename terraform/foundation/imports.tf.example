@@ -1,9 +1,4 @@
-# For adopting the manually created AWS environment ONLY.
-# Copy to imports.tf locally. Confirm account, state, IDs, names, and attributes.
-# Keep benchmark_enabled = true for the running services. Preview imports with
-# terraform plan and check for zero resource additions, updates or deletions.
-# When subnets inherit the main route table, remove their association blocks
-# and set explicit_route_association = false in the subnet inputs.
+# Copy to imports.tf and replace the example IDs with the live IDs.
 
 import {
   to = module.networking.aws_vpc.clmb
@@ -43,16 +38,6 @@ import {
 import {
   to = module.networking.aws_security_group.alb
   id = "sg-REPLACE_ALB"
-}
-
-import {
-  to = module.ecs.aws_ecs_cluster.clmb
-  id = "clmb-dev"
-}
-
-import {
-  to = module.ecs.aws_ecs_cluster_capacity_providers.clmb
-  id = "clmb-dev"
 }
 
 import {
@@ -106,11 +91,6 @@ import {
 }
 
 import {
-  to = module.load_balancing.aws_lb_target_group.app["atelier"]
-  id = "REPLACE_ATELIER_TARGET_GROUP_ARN"
-}
-
-import {
   to = module.networking.aws_security_group.app["auth"]
   id = "sg-REPLACE_AUTH"
 }
@@ -156,55 +136,6 @@ import {
 }
 
 import {
-  to = module.load_balancing.aws_lb_target_group.app["auth"]
-  id = "REPLACE_AUTH_TARGET_GROUP_ARN"
-}
-
-import {
   to = module.secrets.aws_secretsmanager_secret.app["jwt"]
   id = "REPLACE_SHARED_JWT_SECRET_ARN"
-}
-
-# RUNNING SERVICES AND SHARED ALB
-# Use the service's current task-definition ARN including its revision.
-# Verify the recreated Atelier service name and use only the active service.
-
-import {
-  to = module.load_balancing.aws_lb.benchmark[0]
-  id = "REPLACE_ALB_ARN"
-}
-
-import {
-  to = module.load_balancing.aws_lb_listener.http[0]
-  id = "REPLACE_HTTP_LISTENER_ARN"
-}
-
-import {
-  to = module.load_balancing.aws_lb_listener_rule.app["atelier"]
-  id = "REPLACE_ATELIER_LISTENER_RULE_ARN"
-}
-
-import {
-  to = module.ecs.aws_ecs_task_definition.app["atelier"]
-  id = "REPLACE_ATELIER_CURRENT_TASK_DEFINITION_ARN"
-}
-
-import {
-  to = module.ecs.aws_ecs_service.app["atelier"]
-  id = "clmb-dev/clmb-atelier-service"
-}
-
-import {
-  to = module.load_balancing.aws_lb_listener_rule.app["auth"]
-  id = "REPLACE_AUTH_LISTENER_RULE_ARN"
-}
-
-import {
-  to = module.ecs.aws_ecs_task_definition.app["auth"]
-  id = "REPLACE_AUTH_CURRENT_TASK_DEFINITION_ARN"
-}
-
-import {
-  to = module.ecs.aws_ecs_service.app["auth"]
-  id = "clmb-dev/clmb-auth-service"
 }

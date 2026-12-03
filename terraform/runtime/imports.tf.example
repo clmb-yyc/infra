@@ -1,0 +1,61 @@
+# Copy to imports.tf and replace the example IDs with the live IDs.
+
+import {
+  to = module.ecs.aws_ecs_cluster.clmb
+  id = "clmb-dev"
+}
+
+import {
+  to = module.ecs.aws_ecs_cluster_capacity_providers.clmb
+  id = "clmb-dev"
+}
+
+import {
+  to = module.load_balancing.aws_lb_target_group.app["atelier"]
+  id = "REPLACE_ATELIER_TARGET_GROUP_ARN"
+}
+
+import {
+  to = module.load_balancing.aws_lb_target_group.app["auth"]
+  id = "REPLACE_AUTH_TARGET_GROUP_ARN"
+}
+
+import {
+  to = module.load_balancing.aws_lb.benchmark
+  id = "REPLACE_ALB_ARN"
+}
+
+import {
+  to = module.load_balancing.aws_lb_listener.http
+  id = "REPLACE_HTTP_LISTENER_ARN"
+}
+
+import {
+  to = module.load_balancing.aws_lb_listener_rule.app["atelier"]
+  id = "REPLACE_ATELIER_LISTENER_RULE_ARN"
+}
+
+import {
+  to = module.ecs.aws_ecs_task_definition.app["atelier"]
+  id = "REPLACE_ATELIER_CURRENT_TASK_DEFINITION_ARN"
+}
+
+import {
+  to = module.ecs.aws_ecs_service.app["atelier"]
+  id = "clmb-dev/clmb-atelier-service"
+}
+
+import {
+  to = module.load_balancing.aws_lb_listener_rule.app["auth"]
+  id = "REPLACE_AUTH_LISTENER_RULE_ARN"
+}
+
+import {
+  to = module.ecs.aws_ecs_task_definition.app["auth"]
+  id = "REPLACE_AUTH_CURRENT_TASK_DEFINITION_ARN"
+}
+
+import {
+  to = module.ecs.aws_ecs_service.app["auth"]
+  id = "clmb-dev/clmb-auth-service"
+}

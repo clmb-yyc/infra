@@ -3,5 +3,5 @@ output "target_group_arns" {
 }
 
 output "benchmark_base_url" {
-  value = var.benchmark_enabled ? "http://${aws_lb.benchmark[0].dns_name}" : null
+  value = "http://${aws_lb.benchmark.dns_name}"
 }

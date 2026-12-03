@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars locally and replace example values.
+# AWS account and foundation resource IDs come from foundation.auto.tfvars.json.
+applications = {
+  atelier = {
+    image_ref = "COMMIT-RUN-ATTEMPT"
+    db_url    = "jdbc:postgresql://atelier.example.net/neondb?sslmode=verify-full"
+  }
+  auth = {
+    image_ref = "COMMIT-RUN-ATTEMPT"
+    db_url    = "jdbc:postgresql://auth.example.net/neondb?sslmode=verify-full"
+  }
+}
+
+# For benchmarks, set metrics_logging_enabled, hikari_maximum_pool_size or
+# tomcat_max_threads in the corresponding application object as needed.
+# auth_access_token_ttl = "2h"

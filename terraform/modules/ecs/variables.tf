@@ -7,16 +7,13 @@ variable "services" {
   }))
 }
 
-variable "benchmark_enabled" {
-  type = bool
-}
-
 variable "applications" {
   type = map(object({
-    image_tag               = string
-    db_host                 = string
-    db_name                 = string
-    metrics_logging_enabled = optional(bool)
+    image_ref                = string
+    db_url                   = string
+    metrics_logging_enabled  = optional(bool)
+    hikari_maximum_pool_size = optional(number)
+    tomcat_max_threads       = optional(number)
   }))
 }
 

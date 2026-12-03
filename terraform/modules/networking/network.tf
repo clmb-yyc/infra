@@ -12,7 +12,7 @@ resource "aws_vpc" "clmb" {
 
 resource "aws_internet_gateway" "clmb" {
   vpc_id = aws_vpc.clmb.id
-  tags   = { Name = "clmb-igw" }
+  tags   = { Name = "clmb-yyc-igw" }
 }
 
 resource "aws_subnet" "public" {
@@ -29,7 +29,7 @@ resource "aws_subnet" "public" {
 # the local route. On adoption this can be the main table if it carries that route.
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.clmb.id
-  tags   = { Name = "clmb-public-rt" }
+  tags   = { Name = "clmb-yyc-rtb-public" }
 
   route {
     cidr_block = "0.0.0.0/0"

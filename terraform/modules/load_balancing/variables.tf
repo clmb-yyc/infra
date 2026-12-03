@@ -7,10 +7,6 @@ variable "services" {
   }))
 }
 
-variable "benchmark_enabled" {
-  type = bool
-}
-
 variable "health_paths" {
   type = object({
     atelier = string

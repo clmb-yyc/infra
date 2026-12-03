@@ -1,4 +1,3 @@
-# Target groups are persistent and do not themselves incur hourly charges.
 resource "aws_lb_target_group" "app" {
   for_each = var.services
 
@@ -23,8 +22,6 @@ resource "aws_lb_target_group" "app" {
 
 # Shared HTTP ALB for the development environment.
 resource "aws_lb" "benchmark" {
-  count = var.benchmark_enabled ? 1 : 0
-
   name                       = "clmb-alb"
   internal                   = false
   load_balancer_type         = "application"
@@ -35,9 +32,7 @@ resource "aws_lb" "benchmark" {
 }
 
 resource "aws_lb_listener" "http" {
-  count = var.benchmark_enabled ? 1 : 0
-
-  load_balancer_arn = aws_lb.benchmark[0].arn
+  load_balancer_arn = aws_lb.benchmark.arn
   port              = 80
   protocol          = "HTTP"
 
@@ -52,14 +47,27 @@ resource "aws_lb_listener" "http" {
 }
 
 resource "aws_lb_listener_rule" "app" {
-  for_each = var.benchmark_enabled ? var.services : {}
+  for_each = var.services
 
-  listener_arn = aws_lb_listener.http[0].arn
+  listener_arn = aws_lb_listener.http.arn
   priority     = each.value.priority
 
   action {
     type             = "forward"
+    order            = 1
     target_group_arn = aws_lb_target_group.app[each.key].arn
+
+    forward {
+      target_group {
+        arn    = aws_lb_target_group.app[each.key].arn
+        weight = 1
+      }
+
+      stickiness {
+        enabled  = false
+        duration = 3600
+      }
+    }
   }
 
   condition {

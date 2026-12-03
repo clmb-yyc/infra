@@ -6,7 +6,6 @@ resource "aws_security_group" "alb" {
   vpc_id      = aws_vpc.clmb.id
 
   ingress {
-    description = "k6 benchmark client"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
@@ -19,8 +18,6 @@ resource "aws_security_group" "alb" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-
-  tags = { Name = "clmb-alb-sg" }
 }
 
 resource "aws_security_group" "app" {
@@ -31,7 +28,6 @@ resource "aws_security_group" "app" {
   vpc_id      = aws_vpc.clmb.id
 
   ingress {
-    description     = "ALB to application"
     from_port       = each.value.port
     to_port         = each.value.port
     protocol        = "tcp"
@@ -44,6 +40,4 @@ resource "aws_security_group" "app" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-
-  tags = { Name = "clmb-${each.key}-sg" }
 }
